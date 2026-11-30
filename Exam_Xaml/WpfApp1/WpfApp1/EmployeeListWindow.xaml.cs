@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,6 +24,15 @@ namespace WpfApp1
         {
             InitializeComponent();
             DataContext = _mv;
+        }
+
+
+        private void EmployeeGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if(EmployeeGrid.SelectedItem is not null)
+            {
+                EmployeeGrid.ScrollIntoView(EmployeeGrid.SelectedItem);
+            }
         }
     }
 }

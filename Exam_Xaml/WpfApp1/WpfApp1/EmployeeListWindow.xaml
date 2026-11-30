@@ -5,7 +5,17 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:WpfApp1"
         mc:Ignorable="d"
-        Title="EmployeeListWindow" Height="450" Width="800">
+        Title="직원 목록" Height="450" Width="800">
+    <Window.Resources>
+        <Style x:Key="GridHeader" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#F0F0F0"></Setter>
+            <Setter Property="FontWeight" Value="Bold"></Setter>
+            <Setter Property="VerticalAlignment" Value="Center"></Setter>
+            <Setter Property="Padding" Value="8,6"></Setter>
+            <Setter Property="BorderThickness" Value="0,0,1,1"></Setter>
+            <Setter Property="BorderBrush" Value="#D0D0D0"></Setter>
+        </Style>
+    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height ="50"/>
@@ -31,19 +41,62 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Margin="8" HorizontalAlignment="Left">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="8" HorizontalAlignment="Left">
                     <TextBlock Text="검색어" Grid.Column="0" VerticalAlignment="Center"></TextBlock>
-                    <TextBox Margin="10,0,8,0" Grid.Column="0" Width="200" Text="이름 또는 사번" VerticalContentAlignment="Center" FontSize="15"
-                             ></TextBox>
-                    <Button Grid.Column="0" Content="조회" Width="50"></Button>
+                    <TextBox Margin="10,0,8,0" Grid.Column="0" Width="200" Text="{Binding Keyword, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" FontSize="15">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}"></KeyBinding>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Content="조회" Width="50" Command="{Binding SearchCommand}"></Button>
+                    <Button Content="이름 변경" Margin="8,0,0,0" Command="{Binding ChangedNameCommand}"></Button>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="8" HorizontalAlignment="Right">
-                    <Button Grid.Column="1" Content="추가" Margin="0,0,8,0" Width="60" FontSize="13"></Button>
-                    <Button Grid.Column="1" Content="선택 삭제" Width="80" FontSize="13"></Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8" HorizontalAlignment="Right">
+                    <Button Content="추가" Margin="0,0,8,0" Width="60" FontSize="13" Command="{Binding AddCommand}"></Button>
+                    <Button Content="선택 삭제" Width="80" FontSize="13" Command="{Binding DeleteSelectedCommand}"></Button>
                 </StackPanel>
             </Grid>
         </Border>
-        
-        
+
+        <DataGrid x:Name="EmployeeGrid"
+                  Grid.Row="2" 
+                  ItemsSource="{Binding Employees}" 
+                  SelectedItem="{Binding SelectedEmployee}"
+                  SelectionMode="Single"
+                  Margin="16" 
+                  RowHeight="30" 
+                  ColumnHeaderStyle="{StaticResource GridHeader}"
+                  AutoGenerateColumns="False" 
+                  HorizontalGridLinesBrush="#E0E0E0" 
+                  VerticalGridLinesBrush="#E0E0E0" 
+                  IsReadOnly="True"
+                  CanUserAddRows ="False"
+                  SelectionChanged="EmployeeGrid_SelectionChanged">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="사번" Binding="{Binding EmployeeNo}" Width="100"></DataGridTextColumn>
+                <DataGridTextColumn Header="이름" Binding="{Binding Name}" Width="100"></DataGridTextColumn>
+                <DataGridTextColumn Header="부서" Binding="{Binding Department}" Width="100"></DataGridTextColumn>
+                <DataGridTextColumn Header="입사일" Binding="{Binding HireDate, StringFormat=yyyy-MM-dd}" Width="120"></DataGridTextColumn>
+                <DataGridTextColumn Header="이메일" Binding="{Binding Email}" Width="*"></DataGridTextColumn>
+
+                <DataGridTemplateColumn Width="80" HeaderStyle="{StaticResource GridHeader}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="삭제" Margin="4,2" CommandParameter="{Binding}" Command="{Binding DataContext.DeleteCommand, 
+                                                                                                               RelativeSource={RelativeSource AncestorType=Window}}"></Button>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns> 
+        </DataGrid>
+
+        <Border Grid.Row="3" BorderBrush="#E0E0E0" BorderThickness="0,1,0,0">
+            <StatusBar>
+                <StatusBarItem Content="{Binding SelectionText}"></StatusBarItem>
+                <StatusBarItem HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding Employees.Count, StringFormat='총 {0}건'}"></TextBlock>
+                </StatusBarItem>
+            </StatusBar>
+        </Border>
     </Grid>
 </Window>
