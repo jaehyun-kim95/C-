@@ -1,6 +1,6 @@
 # WPF 학습 노트
 
-Delphi 개발자가 WPF와 MVVM을 익히며 정리한 노트. 실습 화면은 세 차시 모두 **직원 정보 등록** 화면 하나를 이어서 발전시켰다.
+Delphi 개발자가 WPF와 MVVM을 익히며 정리한 노트. 1~3차시는 **직원 정보 등록** 화면 하나를 이어서 발전시켰고, 4차시는 **직원 목록** 화면을 새로 만들었다.
 
 ## 목차
 
@@ -9,6 +9,7 @@ Delphi 개발자가 WPF와 MVVM을 익히며 정리한 노트. 실습 화면은 
 | [1차시](#1차시-xaml-레이아웃) | XAML 레이아웃 | Grid, StackPanel, Style로 크기 조절에 무너지지 않는 화면 만들기 |
 | [2차시](#2차시-데이터-바인딩과-inotifypropertychanged) | 데이터 바인딩과 INotifyPropertyChanged | 컨트롤을 직접 만지지 않고 ViewModel 속성으로 화면 움직이기 |
 | [3차시](#3차시-command-icommand--communitytoolkitmvvm) | Command (ICommand → CommunityToolkit.Mvvm) | Click 핸들러 없이 버튼이 ViewModel 메서드를 실행하게 하기 |
+| [4차시](#4차시-목록-화면-observablecollection--datagrid--listview) | 목록 화면 (ObservableCollection + DataGrid / ListView) | 여러 건의 추가·삭제·선택·조회를 VM만으로 화면에 반영하기 |
 
 각 차시는 **목표 → 실습 단계 → 정리 → 함정과 오류** 순서로 되어 있다.
 
@@ -19,6 +20,10 @@ Delphi 개발자가 WPF와 MVVM을 익히며 정리한 노트. 실습 화면은 
 | `MainWindow.xaml` | 화면 (레이아웃, 바인딩, Command 연결) | 1차시부터 |
 | `MainWindow.xaml.cs` | 코드비하인드. 최종적으로 `DataContext = ...` 한 줄만 남음 | 2차시부터 |
 | `EmployeeViewModel.cs` | 화면용 클래스 (속성, 계산 속성, Command 메서드) | 2차시부터 |
+| `Employees/Employee.cs` | 직원 Model (`ObservableObject`) | 4차시 |
+| `Employees/EmployeeListViewModel.cs` | 목록 VM (`Employees`, `SelectedEmployee`, 조회·삭제 Command) | 4차시 |
+| `EmployeeListWindow.xaml(.cs)` | 목록 화면 (DataGrid, ListView). 현재 시작 창 (`App.xaml`의 `StartupUri`) | 4차시 |
+| `Command/` | 3차시에 직접 만든 `ObservableObject`, `RelayCommand` (빌드 제외, 비교용) | 3차시 |
 | `docs/` | 이 README의 다이어그램 이미지 | |
 
 ---
@@ -692,6 +697,309 @@ private async Task LoadAsync(CancellationToken ct)
 
 ---
 
+# 4차시. 목록 화면 (ObservableCollection + DataGrid / ListView)
+
+**목표**: 직원 **한 명**이 아니라 **여러 명**을 목록으로 다룬다. 행 추가·삭제·선택·조회가 컨트롤 조작 없이 VM만으로 화면에 반영되게 한다.
+
+![목표 화면](docs/list-00-sample.png)
+
+**실습 단계**
+
+| 단계 | 한 일 | 관찰한 것 |
+|---|---|---|
+| 1 | `Employee` Model, `EmployeeListViewModel`, 새 창에 DataGrid | 자동 컬럼은 public 속성을 선언 순서로, 속성 이름이 머리글 |
+| 2 | 추가 Command, 총 건수 | `List`면 추가해도 화면 그대로, 정렬하면 한꺼번에 나타남 |
+| 3 | `SelectedItem` ↔ `SelectedEmployee`, 상태바, 선택 삭제 | 삭제 후 `SelectedEmployee = null`은 DataGrid가 넣어 줌. 스크롤은 VM이 못 함 |
+| 4 | 행 안의 삭제 버튼 (`CommandParameter="{Binding}"`, `RelativeSource`) | 선택 안 된 행도 그 행이 지워짐 |
+| 5 | 이름 변경, `Employee`를 `ObservableObject`로 | 셀은 바뀌는데 상태바는 안 바뀜 → VM이 선택 직원을 구독 |
+| 6 | 원본 `_all` 분리, 검색어 조회 (비동기) | 같은 객체 `Clear`+`Add`는 반영, 새 컬렉션 대입은 알림 없으면 반영 안 됨 |
+| 7 | TabControl에 ListView(카드) 추가 | VM 수정 없이 표와 카드가 선택·삭제·조회를 공유 |
+
+**핵심 세 줄**
+- 목록 변화는 `ObservableCollection`, 행 안의 값 변화는 행 객체(`ObservableObject`)가 알린다. **둘은 별개다.**
+- 행 안의 DataContext는 **그 행 객체**다. 바깥 VM의 것은 `RelativeSource`로 찾아간다.
+- 화면 여러 개가 **같은 VM 속성**을 보면 서로 연결 코드 없이 맞춰진다.
+
+## 4.1 구성
+
+| 파일 | 역할 |
+|---|---|
+| `Employees/Employee.cs` | Model. `ObservableObject` 상속, 속성마다 `[ObservableProperty]` |
+| `Employees/EmployeeListViewModel.cs` | 목록 VM. `Employees`, `SelectedEmployee`, `Keyword`, Command들, `_all` |
+| `EmployeeListWindow.xaml(.cs)` | 목록 화면. 코드비하인드는 `DataContext` 지정 + 스크롤(화면 전용) |
+
+**Delphi, WinForms와 대응**
+
+| Delphi (TcxGrid) | WinForms (비동기 차시) | WPF |
+|---|---|---|
+| `TClientDataSet` | `BindingList<T>` | `ObservableCollection<T>` |
+| `DataSource` 연결 | `bindingSource1.DataSource = ...` | `ItemsSource="{Binding Employees}"` |
+| 컬럼 `DataBinding.FieldName` | 컬럼 `DataPropertyName` | 컬럼 `Binding="{Binding Name}"` |
+| `Append` / `Delete` | `Add` / `Remove` | `Add` / `Remove` |
+| `FocusedRecord` | `CurrentRow` | `SelectedItem="{Binding SelectedEmployee}"` |
+| Table View / Card View (같은 DataSource) | | DataGrid / ListView (같은 VM 속성) |
+
+## 4.2 알림 세 종류
+
+![알림 세 종류](docs/list-01-bells.png)
+
+| 무엇이 바뀌나 | 벨 울리는 쪽 | 듣는 쪽 | 없으면 |
+|---|---|---|---|
+| 목록 (추가, 삭제, 교체, Clear) | `ObservableCollection` (`CollectionChanged` + `Count`) | 그리드 행, 카드, 건수 | `List<T>`: 데이터는 있는데 화면이 모름 |
+| 행 안의 값 (`Name`) | 행 객체 (`Employee : ObservableObject`) | 그 셀, 그 카드 글자 | 코드로 바꿔도 셀 그대로 |
+| VM 계산 속성 (`SelectionText`) | VM | 상태바 | 상태바 그대로 |
+
+- **화면 → 객체 방향**(셀 편집, 행 클릭)은 알림 없이도 값이 들어간다. 알림이 필요한 건 **객체 → 화면** 방향뿐.
+- `Employees[i] = 새 객체`(행 교체)는 목록 알림이라 Model에 알림이 없어도 반영된다. 대신 다른 객체라 선택이 풀린다.
+
+## 4.3 DataGrid 기본
+
+```xml
+<DataGrid ItemsSource="{Binding Employees}"
+          SelectedItem="{Binding SelectedEmployee}"
+          SelectionMode="Single" AutoGenerateColumns="False"
+          IsReadOnly="True" CanUserAddRows="False">
+    <DataGrid.Columns>
+        <DataGridTextColumn Header="사번"   Binding="{Binding EmployeeNo}" Width="100"/>
+        <DataGridTextColumn Header="입사일" Binding="{Binding HireDate, StringFormat=yyyy-MM-dd}"/>
+        <DataGridTextColumn Header="이메일" Binding="{Binding Email}" Width="*"/>
+    </DataGrid.Columns>
+</DataGrid>
+```
+
+| 설정 | 의미 |
+|---|---|
+| `AutoGenerateColumns` (기본 True) | public 속성을 선언 순서로 컬럼화. 필드는 대상 아님 |
+| `IsReadOnly` | 목록 화면은 보통 읽기 전용 (편집은 등록 화면에서) |
+| `CanUserAddRows` | 맨 아래 **새 행 입력용 빈 행** (TcxGrid New Item Row). 목록 화면은 보통 끔 |
+| `SelectionMode="Single"` | 한 행만 선택 |
+
+**표시 컨트롤 vs 입력 컨트롤**
+
+| | `TextBlock` | `TextBox` |
+|---|---|---|
+| 용도 | 표시 (Delphi `TLabel`) | 입력 (Delphi `TEdit`) |
+| `Text` 기본 Mode | OneWay | **TwoWay** → 읽기 전용 속성(`Count`)에 바인딩하면 예외 |
+
+**StringFormat이 먹는 곳**
+
+```xml
+<StatusBarItem Content="{Binding Employees.Count, StringFormat=...}"/>   <!-- ✗ 무시됨 (Content는 object) -->
+<StatusBarItem>
+    <TextBlock Text="{Binding Employees.Count, StringFormat='총 {0}건'}"/> <!-- ✓ -->
+</StatusBarItem>
+```
+
+`{0}`이 들어가면 작은따옴표로 감싼다.
+
+## 4.4 선택 행과 선택 삭제
+
+![선택과 선택 삭제 흐름](docs/list-02-select-delete.png)
+
+```csharp
+[ObservableProperty]
+[NotifyPropertyChangedFor(nameof(SelectionText))]
+[NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
+[NotifyCanExecuteChangedFor(nameof(ChangedNameCommand))]
+private Employee? _selectedEmployee;                       // 선택이 없을 수 있으니 ?
+
+public string SelectionText => SelectedEmployee is null
+    ? "선택 없음"
+    : $"선택: {SelectedEmployee.Name} ({SelectedEmployee.EmployeeNo})";
+
+[RelayCommand(CanExecute = nameof(IsSelected))]
+private void DeleteSelected()
+{
+    if (SelectedEmployee is null) return;                  // 컴파일러 null 경고 방지
+    Employees.Remove(SelectedEmployee);
+    _all.Remove(SelectedEmployee);
+}
+private bool IsSelected() => SelectedEmployee is not null;
+```
+
+- `조건 ? A : B` = Delphi `IfThen`. null 확인을 먼저 해야 `SelectedEmployee.Name`에서 예외가 안 난다.
+- **삭제 후 선택 해제는 우리 코드가 아니다.** 행이 사라지면 DataGrid의 `SelectedItem`이 null이 되고, TwoWay 바인딩이 VM에 null을 넣는다 → 벨 → 버튼 꺼짐, "선택 없음".
+- **추가 후 선택**: 새 객체를 변수에 담아 `Add`한 뒤 `SelectedEmployee = emp;` (VM → 화면 방향).
+
+**스크롤은 화면의 일 → 코드비하인드**
+
+```csharp
+private void EmployeeGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+{
+    if (EmployeeGrid.SelectedItem is not null)
+        EmployeeGrid.ScrollIntoView(EmployeeGrid.SelectedItem);
+}
+```
+
+| 코드비하인드에 둬도 되는 것 | 두면 안 되는 것 |
+|---|---|
+| 스크롤, 포커스 이동, 애니메이션 | 데이터 추가·삭제·저장 |
+| VM 속성을 읽기만 하고 컨트롤 조작 | 업무 조건 판단 |
+
+## 4.5 행 안의 버튼
+
+![행 버튼 삭제 흐름](docs/list-03-row-button.png)
+
+```
+Window       DataContext = EmployeeListViewModel
+ └ DataGrid  DataContext = EmployeeListViewModel (상속)
+    └ 각 행   DataContext = 그 행의 Employee   ← DataGrid가 행마다 바꿈
+       └ 삭제 버튼  DataContext = 그 행의 Employee
+```
+
+```xml
+<DataGridTemplateColumn Width="80">
+    <DataGridTemplateColumn.CellTemplate>
+        <DataTemplate>
+            <Button Content="삭제"
+                    CommandParameter="{Binding}"
+                    Command="{Binding DataContext.DeleteCommand,
+                              RelativeSource={RelativeSource AncestorType=Window}}"/>
+        </DataTemplate>
+    </DataGridTemplateColumn.CellTemplate>
+</DataGridTemplateColumn>
+```
+
+```csharp
+[RelayCommand]                                   // 붙이는 건 항상 [RelayCommand]
+private void Delete(Employee? employee)          // 매개변수 타입을 보고 RelayCommand<Employee> 생성
+{
+    if (employee is null) return;
+    Employees.Remove(employee);
+    _all.Remove(employee);
+}
+```
+
+| 가져오는 것 | 어디서 | 방법 |
+|---|---|---|
+| **무엇을** 지울지 | 내 행 (기본 DataContext) | `{Binding}` = Path 없음 = DataContext 자체 |
+| **어떻게** 지울지 | 화면 VM | `RelativeSource`로 출발점을 Window로 바꾸고 `DataContext.DeleteCommand` |
+
+- `{Binding Name}` → 그 행의 이름(문자열) / `{Binding}` → 그 행 객체 통째로
+- 그냥 `{Binding DeleteCommand}`면 `Employee`에서 찾아 path error: `'DeleteCommand' property not found on 'object' ''Employee'`
+- 행 버튼은 `SelectedEmployee`가 아니라 **받은 객체**를 지우므로 선택과 무관하다. Delphi는 버튼 클릭 → 포커스 레코드로 이동 → 현재 레코드 처리에 기대는 구조였다.
+
+## 4.6 행 안의 값 변경과 VM의 구독
+
+![이름 변경과 구독 흐름](docs/list-04-name-subscribe.png)
+
+```csharp
+// Employee (Model)
+internal partial class Employee : ObservableObject
+{
+    [ObservableProperty] public partial string Name { get; set; } = "";   // 필드 대신 partial 속성에 붙이는 최신 문법도 가능
+    ...
+}
+
+// EmployeeListViewModel
+partial void OnSelectedEmployeeChanged(Employee? oldValue, Employee? newValue)
+{
+    if (oldValue is not null) oldValue.PropertyChanged -= SelectedEmployee_PropertyChanged;   // 이전 직원 구독 해제
+    if (newValue is not null) newValue.PropertyChanged += SelectedEmployee_PropertyChanged;   // 새 직원 구독
+}
+
+private void SelectedEmployee_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    => OnPropertyChanged(nameof(SelectionText));                                             // VM 벨로 중계
+```
+
+| 조각 | 의미 |
+|---|---|
+| `On속성이름Changed(old, new)` | `[ObservableProperty]`가 setter 안에 남겨 둔 **빈 자리**(`partial void`). 채우면 값이 바뀐 직후 호출됨 (Delphi `OnFocusedRecordChanged` 위치) |
+| `+=` / `-=` | 이벤트에 메서드 연결/해제 (Delphi `OnChange := Handler` / `:= nil`, 단 여러 개 연결 가능) |
+| `(object? sender, PropertyChangedEventArgs e)` | `PropertyChanged`에 연결하려면 이 모양이어야 함 (Delphi `TNotifyEvent`처럼) |
+
+- `SelectionText`의 `[NotifyPropertyChangedFor]`는 **`SelectedEmployee`가 다른 사람으로 바뀔 때만** 울린다. 같은 사람의 이름이 바뀌는 건 VM이 모른다 → 구독해서 중계.
+- **`-=`를 빼먹으면** 선택할 때마다 구독이 쌓여, 선택하지 않은 직원의 변경에도 반응하고 그 객체들이 메모리에서 정리되지 않는다.
+
+## 4.7 조회: 원본과 화면 목록
+
+```csharp
+public ObservableCollection<Employee> Employees { get; } = new();   // 화면 목록 (조회 결과)
+private readonly List<Employee> _all = new();                       // 원본 (DB 역할)
+
+[RelayCommand(IncludeCancelCommand = true)]
+private async Task SearchAsync(CancellationToken ct)
+{
+    await Task.Delay(3000, ct);
+    var list = _all.Where(w => w.Name.Contains(Keyword, StringComparison.OrdinalIgnoreCase)
+                            || w.EmployeeNo.Contains(Keyword, StringComparison.OrdinalIgnoreCase)).ToList();
+    Employees.Clear();
+    foreach (var item in list) Employees.Add(item);
+}
+```
+
+```xml
+<TextBox Text="{Binding Keyword, UpdateSourceTrigger=PropertyChanged}">
+    <TextBox.InputBindings>
+        <KeyBinding Key="Enter" Command="{Binding SearchCommand}"/>
+    </TextBox.InputBindings>
+</TextBox>
+```
+
+| | `_all` | `Employees` |
+|---|---|---|
+| Delphi로 치면 | DB 테이블 | 조건 SELECT 결과 DataSet |
+| 타입 | `List` (화면이 안 봄) | `ObservableCollection` (그리드가 봄) |
+| 추가 / 삭제 | **둘 다** 반영해야 조회 후에도 유지 | |
+
+- `readonly`는 **변수 재대입 금지**일 뿐, `_all.Add`로 내용 변경은 된다. 선언만 하고 `new` 안 하면 `null` → `NullReferenceException`.
+- `Contains("")`는 항상 true → 빈 검색어면 전체 조회.
+
+**다시 채우는 두 가지 방법**
+
+| 방법 | 그리드 반응 | 필요한 것 | 적합 |
+|---|---|---|---|
+| 같은 객체에 `Clear()` + `Add` | 그대로 반영 | `{ get; }`만 | 건수 적을 때 |
+| 새 컬렉션 대입 `Employees = new(...)` | **알림 없으면 반영 안 됨** (그리드는 옛 객체를 듣고 있음) | setter + 알림 (`[ObservableProperty]`) | 건수 많을 때 (`Add`마다 벨·다시 그리기 방지) |
+
+## 4.8 같은 VM, 다른 모양 (ListView)
+
+```xml
+<ListView ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee}">
+    <ListView.ItemTemplate>
+        <DataTemplate>                                   <!-- 자식은 하나뿐 → 패널로 감싼다 -->
+            <StackPanel Margin="4,6">                    <!-- 세로: 두 줄 -->
+                <StackPanel Orientation="Horizontal">    <!-- 1줄: 이름 + 사번 -->
+                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="15"/>
+                    <TextBlock Text="{Binding EmployeeNo}" Opacity="0.6" Margin="8,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">    <!-- 2줄: 부서 · 입사일 · 이메일 -->
+                    <TextBlock Text="{Binding Department}"/>
+                    <TextBlock Text=" · "/>
+                    <TextBlock Text="{Binding HireDate, StringFormat=yyyy-MM-dd}"/>
+                    <TextBlock Text=" · "/>
+                    <TextBlock Text="{Binding Email}"/>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </ListView.ItemTemplate>
+</ListView>
+```
+
+- `DataTemplate` 안의 DataContext도 **그 항목의 `Employee`** (DataGrid 행과 같음).
+- 표와 카드는 서로를 모르고 **같은 VM 속성**만 본다 → 선택·삭제·추가·조회가 연결 코드 없이 맞춰진다. Delphi에서 Table View와 Card View를 **같은 DataSource**에 붙이던 것과 같은 효과.
+
+## 4.9 겪은 오류와 원인
+
+| 증상 / 오류 | 원인 | 해결 |
+|---|---|---|
+| 자동 컬럼 머리글이 영문 | 속성 이름을 그대로 씀 | `AutoGenerateColumns="False"` + `Header` |
+| `Count`에 바인딩하자 "읽기 전용 속성에 바인딩할 수 없음" | `TextBox.Text`는 기본 TwoWay | 표시용 `TextBlock` |
+| 건수에 `StringFormat`이 안 먹음 | `StatusBarItem.Content`는 object라 무시 | 안에 `TextBlock`을 넣고 `Text`에 |
+| 검색 바가 창을 좁히면 겹침 | StackPanel 두 개가 같은 칸, 자식에 쓴 `Grid.Column`은 무효 | 오른쪽 StackPanel에 `Grid.Column="1"` |
+| 검색어 칸에 안내 문구가 실제 값으로 들어감 | `Text="이름 또는 사번"` | 비워 둠 (TextBox에 안내 문구 기능은 기본 없음) |
+| `[RelayCommand<Employee>]` 오류 | 속성(attribute)은 제네릭이 아님 | `[RelayCommand]`, 타입은 매개변수로 결정 |
+| 행 버튼이 반응 없음 | 행 안에서 `{Binding DeleteCommand}` → `Employee`에서 찾음 | `RelativeSource AncestorType=Window` + `DataContext.` |
+| 중단점 값이 `{WpfApp1.Employee.Employee}` | 네임스페이스와 클래스 이름이 같음 (충돌 위험) | 네임스페이스는 `Models` 등 역할 이름으로 |
+| 이름 변경 후 셀은 바뀌는데 상태바는 그대로 | VM은 `Employee`의 벨을 구독하지 않음 | `OnSelectedEmployeeChanged`에서 `+=`/`-=` |
+| 생성자에서 `NullReferenceException` | `_all` 선언만 하고 `new` 안 함 | `= new();` |
+| 조회해도 화면이 그대로 | `{Binding keyword}` 소문자 → 검색어 미전달 → `Contains("")` 전원 조회 | `Keyword` |
+| 조회 후 삭제한 직원이 다시 나타남 | `Employees`에서만 빼고 `_all`에서 안 뺌 | 추가·삭제는 둘 다 반영 |
+| 추가한 직원끼리 구분 안 됨 | 사번 고정 `E-2027-0001` | 번호 생성 (예: `$"E-2027-{Employees.Count + 1:0000}"`) |
+
+---
+
 # 다음 차시
 
-- `ObservableCollection` + DataGrid/ListView 목록 화면 ("직원 목록" 메뉴), 행 버튼에 `CommandParameter="{Binding}"`
+- **5주차 CRUD 화면을 MVVM으로 재구현**: Dapper Repository(SQLite)를 목록 화면에 연결. `_all` 자리에 실제 DB가 들어간다.
+- **DI 컨테이너 적용**: VM이 Repository를 직접 만들지 않고 생성자로 받아 쓰게 하기.

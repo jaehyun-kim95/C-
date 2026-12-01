@@ -58,37 +58,61 @@
             </Grid>
         </Border>
 
-        <DataGrid x:Name="EmployeeGrid"
-                  Grid.Row="2" 
-                  ItemsSource="{Binding Employees}" 
-                  SelectedItem="{Binding SelectedEmployee}"
-                  SelectionMode="Single"
-                  Margin="16" 
-                  RowHeight="30" 
-                  ColumnHeaderStyle="{StaticResource GridHeader}"
-                  AutoGenerateColumns="False" 
-                  HorizontalGridLinesBrush="#E0E0E0" 
-                  VerticalGridLinesBrush="#E0E0E0" 
-                  IsReadOnly="True"
-                  CanUserAddRows ="False"
-                  SelectionChanged="EmployeeGrid_SelectionChanged">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="사번" Binding="{Binding EmployeeNo}" Width="100"></DataGridTextColumn>
-                <DataGridTextColumn Header="이름" Binding="{Binding Name}" Width="100"></DataGridTextColumn>
-                <DataGridTextColumn Header="부서" Binding="{Binding Department}" Width="100"></DataGridTextColumn>
-                <DataGridTextColumn Header="입사일" Binding="{Binding HireDate, StringFormat=yyyy-MM-dd}" Width="120"></DataGridTextColumn>
-                <DataGridTextColumn Header="이메일" Binding="{Binding Email}" Width="*"></DataGridTextColumn>
+        <TabControl Grid.Row="2" SelectedIndex="0">
+            <TabItem Header="표">
+                <DataGrid x:Name="EmployeeGrid"          
+          ItemsSource="{Binding Employees}" 
+          SelectedItem="{Binding SelectedEmployee}"
+          SelectionMode="Single"
+          Margin="16" 
+          RowHeight="30" 
+          ColumnHeaderStyle="{StaticResource GridHeader}"
+          AutoGenerateColumns="False" 
+          HorizontalGridLinesBrush="#E0E0E0" 
+          VerticalGridLinesBrush="#E0E0E0" 
+          IsReadOnly="True"
+          CanUserAddRows ="False"
+          SelectionChanged="EmployeeGrid_SelectionChanged">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="사번" Binding="{Binding EmployeeNo}" Width="100"></DataGridTextColumn>
+                        <DataGridTextColumn Header="이름" Binding="{Binding Name}" Width="100"></DataGridTextColumn>
+                        <DataGridTextColumn Header="부서" Binding="{Binding Department}" Width="100"></DataGridTextColumn>
+                        <DataGridTextColumn Header="입사일" Binding="{Binding HireDate, StringFormat=yyyy-MM-dd}" Width="120"></DataGridTextColumn>
+                        <DataGridTextColumn Header="이메일" Binding="{Binding Email}" Width="*"></DataGridTextColumn>
 
-                <DataGridTemplateColumn Width="80" HeaderStyle="{StaticResource GridHeader}">
-                    <DataGridTemplateColumn.CellTemplate>
+                        <DataGridTemplateColumn Width="80" HeaderStyle="{StaticResource GridHeader}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="삭제" Margin="4,2" CommandParameter="{Binding}" Command="{Binding DataContext.DeleteCommand, 
+                                                                                           RelativeSource={RelativeSource AncestorType=Window}}"></Button>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Header="카드">
+                <ListView ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee}">
+                    <ListView.ItemTemplate>
                         <DataTemplate>
-                            <Button Content="삭제" Margin="4,2" CommandParameter="{Binding}" Command="{Binding DataContext.DeleteCommand, 
-                                                                                                               RelativeSource={RelativeSource AncestorType=Window}}"></Button>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="15"></TextBlock>
+                                    <TextBlock Text="{Binding EmployeeNo}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"></TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Department}"></TextBlock>
+                                    <TextBlock Text=" · "></TextBlock>
+                                    <TextBlock Text="{Binding HireDate, StringFormat=yyyy-MM-dd}"></TextBlock>
+                                    <TextBlock Text=" · "></TextBlock>
+                                    <TextBlock Text="{Binding Email}"></TextBlock>
+                                </StackPanel>
+                            </StackPanel>
                         </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-            </DataGrid.Columns> 
-        </DataGrid>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </TabItem>
+        </TabControl>
 
         <Border Grid.Row="3" BorderBrush="#E0E0E0" BorderThickness="0,1,0,0">
             <StatusBar>
