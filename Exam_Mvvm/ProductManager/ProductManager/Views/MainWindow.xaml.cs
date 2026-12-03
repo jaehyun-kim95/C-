@@ -1,4 +1,5 @@
 ﻿
+using ProductManager.ViewModels;
 using System.Windows;
 
 namespace ProductManager.Views
