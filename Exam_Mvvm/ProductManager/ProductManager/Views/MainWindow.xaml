@@ -25,10 +25,41 @@
             <Setter Property="Margin" Value="0,0,0,5"></Setter>
             <Setter Property="VerticalAlignment" Value="Center"></Setter>
         </Style>
+        <!-- 검증 오류 표시: 빨간 테두리 + 칸 아래 첫 번째 오류 메시지 -->
+        <ControlTemplate x:Key="ErrorBelow">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Bottom" Foreground="#D32F2F" FontSize="11" Margin="0,2,0,0"
+                           Text="{Binding [0].ErrorContent}"/>
+                <Border BorderBrush="#D32F2F" BorderThickness="1">
+                    <AdornedElementPlaceholder/>
+                </Border>
+            </DockPanel>
+        </ControlTemplate>
+
         <Style x:Key="EditTextBox" TargetType="TextBox">
             <Setter Property="Height" Value="25"></Setter>
             <Setter Property="Padding" Value="3,3,3,3"></Setter>
             <Setter Property="Margin" Value="0,0,0,8"></Setter>
+            <Setter Property="Validation.ErrorTemplate" Value="{StaticResource ErrorBelow}"/>
+            <Style.Triggers>
+                <!-- 오류가 있으면 메시지가 들어갈 자리만큼 아래 여백을 늘림 -->
+                <Trigger Property="Validation.HasError" Value="True">
+                    <Setter Property="Margin" Value="0,0,0,24"/>
+                    <Setter Property="Background" Value="#FFF6F6"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EditComboBox" TargetType="ComboBox">
+            <Setter Property="Height" Value="25"></Setter>
+            <Setter Property="VerticalAlignment" Value="Center"></Setter>
+            <Setter Property="Margin" Value="0,0,0,8"></Setter>
+            <Setter Property="Validation.ErrorTemplate" Value="{StaticResource ErrorBelow}"/>
+            <Style.Triggers>
+                <Trigger Property="Validation.HasError" Value="True">
+                    <Setter Property="Margin" Value="0,0,0,24"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
@@ -57,7 +88,7 @@
                     <Button Content="조회" Padding ="10,3,10,3" Command="{Binding LoadCommand}"></Button>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="9,9,9,9">
-                    <Button Content="신규" Padding ="10,3,10,3"></Button>
+                    <Button Content="신규" Padding ="10,3,10,3" Command="{Binding NewCommand}"></Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -67,7 +98,7 @@
                 <ColumnDefinition Width="598"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Grid Grid.Column="0" Margin="9">
+            <Grid Grid.Column="0" Margin="9" IsEnabled="{Binding IsNotBusy}">
                 <DataGrid 
                     x:Name="ProductGrid"
                     ItemsSource="{Binding Products}"
@@ -91,7 +122,7 @@
                 </DataGrid>
             </Grid>
             <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="#FFAEA9A9">
-                <Grid Margin="9">
+                <Grid Margin="9" IsEnabled="{Binding IsNotBusy}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="80"/>
                         <ColumnDefinition Width="*"/>
@@ -118,13 +149,13 @@
                         <TextBlock Text="수정됨" FontSize="11" FontWeight="SemiBold" Foreground="#b45309"></TextBlock>
                     </Border>
                     <TextBlock Grid.Column="0" Grid.Row="1" Text="코드" Style="{StaticResource EditTextBlock}"></TextBlock>
-                    <TextBox Grid.Column="1" Grid.Row="1" IsReadOnly="True" Style="{StaticResource EditTextBox}" Text="{Binding Editing.Code}"></TextBox>
+                    <TextBox Grid.Column="1" Grid.Row="1" IsReadOnly="{Binding IsCodeReadOnly}" Style="{StaticResource EditTextBox}" Text="{Binding Editing.Code}"></TextBox>
 
                     <TextBlock Grid.Column="0" Grid.Row="2" Text="상품명" Style="{StaticResource EditTextBlock}"></TextBlock>
                     <TextBox Grid.Column="1" Grid.Row="2" Style="{StaticResource EditTextBox}" Text="{Binding Editing.Name, UpdateSourceTrigger=PropertyChanged}"></TextBox>
 
                     <TextBlock Grid.Column="0" Grid.Row="3" Text="분류" Style="{StaticResource EditTextBlock}"></TextBlock>
-                    <ComboBox Grid.Column="1" Grid.Row="3" ItemsSource="{Binding EditCategories}" Height="25" VerticalAlignment="Center" Margin="0,0,0,8" SelectedItem="{Binding Editing.Category}"></ComboBox>
+                    <ComboBox Grid.Column="1" Grid.Row="3" ItemsSource="{Binding EditCategories}" Style="{StaticResource EditComboBox}" SelectedItem="{Binding Editing.Category}"></ComboBox>
 
                     <TextBlock Grid.Column="0" Grid.Row="4" Text="단가" Style="{StaticResource EditTextBlock}"></TextBlock>
                     <TextBox Grid.Column="1" Grid.Row="4" Style="{StaticResource EditTextBox}" Text="{Binding Editing.Price, UpdateSourceTrigger=PropertyChanged}"></TextBox>
@@ -136,9 +167,9 @@
                     <CheckBox Grid.Column="1" Grid.Row="6" Content="사용 중" IsChecked="{Binding Editing.IsActive}"></CheckBox>
 
                     <StackPanel Grid.Column="1" Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="삭제" Margin="0,0,6,0" Width="50" Height="25"></Button>
+                        <Button Content="삭제" Margin="0,0,6,0" Width="50" Height="25" Command="{Binding DeleteCommand}"></Button>
                         <Button Content="취소" Command="{Binding CancelEditCommand}" Margin="0,0,6,0" Width="50"></Button>
-                        <Button Content="저장" Width="50"></Button>
+                        <Button Content="저장" Width="50" Command="{Binding SaveCommand}"></Button>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -151,7 +182,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="5">
-                    <TextBlock Text="p-1002 수정 중"></TextBlock>
+                    <TextBlock Text="{Binding StatusMessage}"></TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="5">
                     <TextBlock Text="{Binding Products.Count, StringFormat='총 {0}건'}"></TextBlock>
