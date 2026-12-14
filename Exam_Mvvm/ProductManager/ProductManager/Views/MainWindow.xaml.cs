@@ -1,5 +1,7 @@
 ﻿
 using ProductManager.ViewModels;
+using System.Printing;
+using System.Runtime.Intrinsics.X86;
 using System.Windows;
 
 namespace ProductManager.Views
@@ -9,9 +11,18 @@ namespace ProductManager.Views
     /// </summary>
     public partial class MainWindow : Window
     {
-        public MainWindow()
+        private MainViewModel mainViewModel;
+        public MainWindow(MainViewModel _vm)
         {
             InitializeComponent();
+            DataContext = _vm;
+            mainViewModel = _vm;
+        }
+
+        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            var isClose = mainViewModel.CanClose();
+            e.Cancel = !isClose;
         }
     }
 }

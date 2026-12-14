@@ -1,3 +1,12 @@
+# 상품 관리 학습 노트 (5·6차시)
+
+| 차시 | 주제 |
+|---|---|
+| [5차시](#5차시-상품-관리-mvvm-목록-상세-crud) | MVVM 목록-상세 CRUD (SQLite, 편집용 사본, 실행 조건, 검증) |
+| [6차시](#6차시-di-컨테이너-microsoftextensionsdependencyinjection) | DI 컨테이너 (등록, 생명 주기, IDialogService, 닫기 확인) |
+
+---
+
 # 5차시. 상품 관리 (MVVM 목록-상세 CRUD)
 
 Delphi 개발자의 WPF 학습 노트. 1~4차시(레이아웃, 바인딩, Command, 목록)는 `Exam_Xaml/WpfApp1/README.md`에 있다.
@@ -25,7 +34,7 @@ Delphi 개발자의 WPF 학습 노트. 1~4차시(레이아웃, 바인딩, Comman
 
 ---
 
-## 1. 구조와 조립
+## 5.1 구조와 조립
 
 ![구조와 조립 순서](docs/01-structure.png)
 
@@ -89,7 +98,7 @@ protected override async void OnStartup(StartupEventArgs e)   // 시작 이벤�
 
 ---
 
-## 2. Data 층
+## 5.2 Data 층
 
 ### DbInitializer
 
@@ -135,7 +144,7 @@ if (rows == 0) throw new InvalidOperationException($"상품 {p.Code}을(를) 찾
 
 ---
 
-## 3. ViewModel: 목록과 검색
+## 5.3 ViewModel: 목록과 검색
 
 ```csharp
 public ObservableCollection<Product> Products { get; } = new();
@@ -180,7 +189,7 @@ private async Task LoadAsync(CancellationToken ct)
 
 ---
 
-## 4. 편집용 사본과 저장 흐름
+## 5.4 편집용 사본과 저장 흐름
 
 ![선택·편집·저장 흐름](docs/02-edit-save.png)
 
@@ -272,7 +281,7 @@ private async Task SaveAsync(CancellationToken ct)
 
 ---
 
-## 5. 버튼 실행 조건
+## 5.5 버튼 실행 조건
 
 | 상황 | 신규 | 저장 | 취소 | 삭제 | 조회 |
 |---|---|---|---|---|---|
@@ -318,7 +327,7 @@ public bool IsNotBusy => !IsBusy;                     // 목록·폼 Grid의 IsE
 
 ---
 
-## 6. 상세 폼 XAML
+## 5.6 상세 폼 XAML
 
 ```xml
 <Window.Resources>
@@ -351,7 +360,7 @@ public bool IsNotBusy => !IsBusy;                     // 목록·폼 Grid의 IsE
 
 ---
 
-## 7. 검증
+## 5.7 검증
 
 ![검증 흐름](docs/03-validation.png)
 
@@ -436,7 +445,7 @@ catch (SqliteException ex) when (ex.SqliteErrorCode == 19)     // 19 = 제약 �
 
 ---
 
-## 8. 겪은 오류와 원인
+## 5.8 겪은 오류와 원인
 
 | 증상 / 오류 | 원인 | 해결 |
 |---|---|---|
@@ -465,6 +474,235 @@ catch (SqliteException ex) when (ex.SqliteErrorCode == 19)     // 19 = 제약 �
 
 ---
 
-## 다음 차시
+---
 
-- **DI 컨테이너** (`Microsoft.Extensions.DependencyInjection`): `App.OnStartup`의 `new`들을 컨테이너로 옮기고, 미뤄 둔 **확인 창**(삭제 확인, "변경 내용을 버릴까요?")을 `IDialogService`로 VM에 주입한다. 판단(`IsDirty`인가)은 VM, 창 띄우기는 화면 쪽 구현.
+# 6차시. DI 컨테이너 (Microsoft.Extensions.DependencyInjection)
+
+**목표**: 5차시 `App.OnStartup`에서 손으로 하던 `new`와 전달을 컨테이너에 맡긴다. 미뤄 둔 확인 창(삭제 확인, 닫기 확인)을 `IDialogService`로 VM에 넣어, VM이 화면을 모르는 상태를 유지한다.
+
+## 실습 단계
+
+| 단계 | 한 일 | 관찰한 것 / 핵심 |
+|---|---|---|
+| 1 | 패키지 설치, Repository·VM 등록, `GetRequiredService`로 꺼내기 | 컨테이너가 VM 생성자를 보고 Repository를 찾아 넣음 |
+| 2 | 창도 생성자로 VM을 받게, 생명 주기 | 상태 있는 것(VM, 창)은 Transient, 상태 없는 서비스는 Singleton |
+| 3 | `IDialogService`로 삭제 확인 | VM 생성자에 매개변수를 추가해도 **App은 등록 한 줄만** |
+| 4 | 신규·창 닫기 전 "변경 내용을 버릴까요?" | 판단은 VM(`CanClose()`), 이벤트 연결은 창 |
+| 5 | 가짜 Repository로 교체 (설명) | 등록 한 줄로 구현 교체. 가짜로 확인할 수 있는 것과 없는 것 |
+
+## 핵심 세 줄
+
+- **DI(의존성 주입)** = 필요한 것을 생성자로 받기 (5차시에 이미 함). **DI 컨테이너** = 그 `new`와 전달을 자동으로 해 주는 도구.
+- 등록은 "이 타입을 달라고 하면 이걸 줘". 컨테이너는 **생성자를 거꾸로 따라가며** 필요한 것을 만들어 넣는다.
+- **상태를 가진 것은 Transient, 상태 없는 서비스는 Singleton.**
+
+## 6.1 등록과 꺼내기
+
+![컨테이너 조립](docs/04-di-resolve.png)
+
+```csharp
+public partial class App : Application
+{
+    public static IServiceProvider Services { get; private set; } = null!;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        const string connStr = "Data Source=products.db";
+        await new DbInitializer(connStr).InitializeAsync();
+
+        var services = new ServiceCollection();                                        // 등록 목록
+        services.AddSingleton<IProductRepository>(sp => new ProductRepository(connStr));
+        services.AddSingleton<IDialogService, DialogService>();
+        services.AddTransient<MainViewModel>();
+        services.AddTransient<MainWindow>();
+        Services = services.BuildServiceProvider();                                    // 컨테이너 완성
+
+        var window = Services.GetRequiredService<MainWindow>();                        // 창 하나만 달라고 함
+        window.Show();
+        if (window.DataContext is MainViewModel vm) await vm.LoadCommand.ExecuteAsync(null);
+    }
+}
+```
+
+| 메서드 | 의미 |
+|---|---|
+| `new ServiceCollection()` | "무엇을 어떻게 만들지" 적는 빈 목록. 아직 아무것도 안 만듦 |
+| `BuildServiceProvider()` | 목록으로 실제 컨테이너를 만듦. 이후 등록 추가 불가 |
+| `GetRequiredService<T>()` | `T`를 만들어 줌. 등록이 없으면 **예외** (`GetService`는 조용히 `null`) |
+
+### 등록 형태 세 가지
+
+| 형태 | 뜻 | 언제 |
+|---|---|---|
+| `AddTransient<MainViewModel>()` | 그 클래스를 달라면 그 클래스를 만듦 | 인터페이스 없이 쓰는 VM, 창 |
+| `AddSingleton<IDialogService, DialogService>()` | **앞(달라는 타입) → 뒤(만들 클래스)**. 생성자는 컨테이너가 알아서 | 생성자 매개변수가 없거나 모두 등록된 타입 |
+| `AddSingleton<IProductRepository>(sp => new ProductRepository(connStr))` | **만드는 방법을 직접** 알려 줌 | 생성자에 `string` 같은 등록 안 된 값이 필요할 때 |
+
+- 인터페이스는 `new` 할 수 없으니 "그 자리에 넣을 클래스"를 짝으로 알려 준다.
+- `sp`는 컨테이너 자신. 만들 때 다른 등록된 것이 필요하면 `sp.GetRequiredService<...>()`.
+- `connStr`까지 컨테이너가 알게 하려면 설정 객체(`DbOptions`)를 등록하고 Repository가 그걸 생성자로 받게 한다 (실무는 `appsettings.json` + `Microsoft.Extensions.Configuration`).
+
+### 손으로 vs 컨테이너
+
+| | 손으로 `new` | 컨테이너 |
+|---|---|---|
+| 순서·전달 | 직접 (Repository → VM → 창) | 생성자를 보고 자동 |
+| VM 생성자에 매개변수 추가 | VM을 `new` 하는 **모든 곳** 수정 | **등록 한 줄** |
+| 빠뜨리면 | 컴파일 오류 (바로 앎) | **꺼낼 때** 실행 예외: `Unable to resolve service for type 'IProductRepository' while attempting to activate 'MainViewModel'` |
+| 구현 교체 (가짜) | `new` 하는 곳 수정 | 등록 한 줄 |
+
+등록 누락을 시작할 때 잡으려면 `BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true })`.
+
+**Delphi 비교**: `.dpr`에서 `CreateForm` 순서를 직접 정하던 것 → 등록만 하면 순서는 컨테이너가. 전역 `DataModule1`을 꺼내 쓰던 것 → Singleton을 **생성자로 넣어 받음** (받는 쪽은 출처를 모름).
+
+## 6.2 창도 생성자로, 처음 조회 위치
+
+```csharp
+public partial class MainWindow : Window
+{
+    private readonly MainViewModel _vm;
+
+    public MainWindow(MainViewModel vm)
+    {
+        InitializeComponent();
+        DataContext = vm;
+        _vm = vm;
+        // 선택: 창이 열릴 때 VM이 스스로 조회 → App이 VM을 몰라도 됨
+        // Loaded += async (_, _) => await vm.LoadCommand.ExecuteAsync(null);
+    }
+}
+```
+
+| 처음 조회 위치 | App이 VM을 아나 | 예외 처리 | 비고 |
+|---|---|---|---|
+| App에서 `DataContext` 꺼내 호출 (지금) | 앎 | 됨 | 창이 늘면 App에 반복 |
+| 창 `Loaded`에서 Command 호출 | **모름** | 됨 | 권장. 코드비하인드엔 "열림 → Command" 한 줄 |
+| VM 생성자에서 호출 | 모름 | **사라짐** | 피함. `await` 불가, 객체 생성만으로 DB 조회 |
+
+## 6.3 생명 주기
+
+| 등록 | 의미 | 쓰는 곳 |
+|---|---|---|
+| `AddSingleton` | 프로그램 전체에서 **하나** | Repository, `DialogService`, 설정, 로그 |
+| `AddTransient` | 달라고 할 때마다 **새로** | 창, 화면 VM |
+| `AddScoped` | 범위(웹 요청) 안에서 하나 | 주로 웹 |
+
+**창 두 개를 띄운 실험 결과**
+
+| VM 등록 | 생성 횟수 | 한쪽에서 저장 | 한쪽에서 행 선택 |
+|---|---|---|---|
+| Transient | VM 2, Repository 1 | 다른 창 목록 그대로 (각자 `Products`) | 영향 없음 |
+| Singleton | VM 1, Repository 1 | 두 창 목록이 같이 바뀜 | **다른 창도 같은 행 선택, 폼도 같이 바뀜** |
+
+- **화면 VM은 화면 하나의 상태**(선택, 사본, 수정됨, 작업 중)를 가진다 → Singleton이면 창끼리 섞이고, 닫았다 열어도 이전 상태가 남는다.
+- **Repository는 상태가 없다**(연결 문자열뿐, 메서드마다 연결을 열고 닫음) → 공유해도 안전. 연결을 필드로 붙잡거나 결과를 쌓아 두는 구조라면 위험.
+- 4차시에서 표와 카드가 VM을 공유한 것은 **한 화면 안의 두 모양**이라 의도된 것.
+
+## 6.4 IDialogService
+
+![확인 창 흐름](docs/05-dialog-flow.png)
+
+```csharp
+// Services/IDialogService.cs   (VM이 아는 것: WPF 타입 없음)
+public interface IDialogService
+{
+    bool Confirm(string message, string title);
+}
+
+// Services/DialogService.cs    (System.Windows는 이 파일에만)
+public class DialogService : IDialogService
+{
+    public bool Confirm(string message, string title)
+        => MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+}
+```
+
+```csharp
+// MainViewModel
+public MainViewModel(IProductRepository repository, IDialogService dialogService) { ... }
+
+private async Task DeleteAsync(CancellationToken ct)
+{
+    IsBusy = true;                                       // 확인 창 동안에도 목록·버튼 잠금
+    try
+    {
+        var target = SelectedProduct;                    // 시작 시점의 대상을 잡아 둠
+        if (target is null) return;
+        if (!_dialogService.Confirm($"{target.Code}을(를) 삭제할까요?", "삭제 확인")) return;
+        await _productRepository.DeleteAsync(target.Code, ct);
+        Products.Remove(target);
+    }
+    finally { IsBusy = false; }
+}
+```
+
+| 일 | 맡는 곳 | 이유 |
+|---|---|---|
+| 물어볼지 판단, **문구** | VM | 업무 판단. 같은 `Confirm`을 삭제·닫기·신규에 다른 문구로 재사용 |
+| 창 띄우기 (MessageBox냐 커스텀 창이냐) | `DialogService` | 화면 기능 |
+
+- Repository를 인터페이스로 받은 것과 **같은 구조**. 테스트 때는 항상 "예"를 돌려주는 가짜를 등록하면 된다.
+- `MessageBox` 동안에도 메시지 루프는 돈다 → 타이머·비동기 이어서 실행 등으로 상태가 바뀔 수 있다. `IsBusy` 잠금과 `target` 지역 변수가 그 대비.
+- 새 클래스·인터페이스는 VS 템플릿이 `internal`로 만든다. public 생성자가 받는 타입이면 **만들자마자 `public`** (CS0051).
+
+## 6.5 변경 내용 버림 확인
+
+```csharp
+// VM: 판단
+private void New()
+{
+    if (IsDirty && !_dialogService.Confirm("변경 내용을 버리고 새로 만들까요?", "신규")) return;
+    ...
+}
+
+public bool CanClose()
+{
+    if (IsBusy) return false;                            // 저장 중에는 닫지 않음
+    if (!IsDirty) return true;
+    return _dialogService.Confirm("저장하지 않은 변경 내용이 있습니다. 닫을까요?", "닫기");
+}
+
+// 창: 이벤트 연결만      <Window ... Closing="Window_Closing">
+private void Window_Closing(object sender, CancelEventArgs e) => e.Cancel = !_vm.CanClose();
+```
+
+- 비동기 차시 `FormClosing`에서는 판단과 MessageBox가 한 메서드에 섞여 있었다. 지금은 **판단은 VM(테스트 가능), 이벤트는 창**.
+- **다른 행 클릭은 이 방식이 어렵다**: 바인딩이 이미 `SelectedProduct`에 값을 넣은 뒤에 VM이 알게 되고, 되돌리면 재진입·화면 선택 어긋남이 생긴다. 실무에서는 **편집 중(`IsDirty`)에는 목록을 잠그거나**, 되돌리기를 `Dispatcher`로 한 박자 늦게 실행한다.
+
+## 6.6 가짜 Repository (설명)
+
+```csharp
+// 등록 한 줄만 교체. VM·창·XAML은 그대로
+// services.AddSingleton<IProductRepository>(sp => new ProductRepository(connStr));
+services.AddSingleton<IProductRepository, FakeProductRepository>();
+```
+
+| 결과 | 이유 |
+|---|---|
+| `[가짜]` 데이터로 CRUD 동작 | VM은 인터페이스만 앎 |
+| 고친 파일은 `App.xaml.cs` 한 줄 | DI의 가장 큰 이득 |
+| 껐다 켜면 저장 내용 사라짐 | 메모리 `List`. 매번 같은 상태로 시작해서 테스트엔 유리 |
+| `products.db`는 여전히 생김 | `DbInitializer`가 App에 `new`로 남아 있음 → 등록해서 꺼내 쓰거나 시작 작업을 인터페이스로 |
+
+| 가짜로 확인 가능 | 진짜로 확인해야 |
+|---|---|
+| VM 로직, 실행 조건, 화면 흐름, 확인 창 분기 | SQL, 컬럼 매핑, DB 제약, 트랜잭션, 성능 |
+
+가짜도 **진짜와 같은 규칙**(없으면 예외, 중복이면 예외, 복사본 반환)을 지켜야 의미가 있다.
+
+## 6.7 겪은 오류와 원인
+
+| 증상 / 오류 | 원인 | 해결 |
+|---|---|---|
+| `ServiceCollection`을 찾을 수 없음 | `using`만 쓰고 NuGet 패키지 미설치 | `Microsoft.Extensions.DependencyInjection` 설치 |
+| `ProductRepository`를 `AddSingleton<I, T>()`로 등록하면 실패 | 생성자의 `string connStr`을 컨테이너가 모름 | `sp => new ProductRepository(connStr)` |
+| VM 생성자 컴파일 오류 (CS0051) | `IDialogService`가 `internal` | `public interface` |
+| 등록을 빼면 `InvalidOperationException` | 꺼낼 때 생성자 매개변수를 못 구함 | 등록 추가 (메시지에 빠진 타입 이름이 나옴) |
+| 저장 중 닫기를 누르면 닫힘 | `CanClose()`에 `IsBusy` 확인 없음 | 맨 앞에 `if (IsBusy) return false;` |
+
+---
+
+## 다음
+
+WPF·MVVM 로드맵 항목 완료. 다음 로드맵 항목: Delphi 화면 1개를 골라 같은 기능으로 이식.

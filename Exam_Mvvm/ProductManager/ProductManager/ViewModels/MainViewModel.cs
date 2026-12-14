@@ -5,10 +5,13 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.Sqlite;
 using ProductManager.Data;
 using ProductManager.Models;
+using ProductManager.Service;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Printing;
+using System.Windows;
 using System.Windows.Controls;
+using System.Xml.XPath;
 
 namespace ProductManager.ViewModels
 {
@@ -16,6 +19,7 @@ namespace ProductManager.ViewModels
     {
 
         private readonly IProductRepository _productRepository;
+        private readonly IDialogService _dialogService;
         public ObservableCollection<Product> Products { get; } = new ObservableCollection<Product>();
 
         [ObservableProperty] public partial string Keyword { get; set; } = "";
@@ -50,9 +54,10 @@ namespace ProductManager.ViewModels
 
 
         //생상자 - 레포 연결.
-        public MainViewModel(IProductRepository repository)
+        public MainViewModel(IProductRepository repository, IDialogService dialogService)
         {
             _productRepository = repository;
+            _dialogService = dialogService;
         }
 
         //화면에 표현할 리스트.
@@ -136,10 +141,13 @@ namespace ProductManager.ViewModels
         [RelayCommand(CanExecute = (nameof(CanNew)))]
         private void New()
         {
+            if (IsDirty) {
+                var result = _dialogService.Confirm("변경 내용을 버리고 새로 만들까요?", "신규 확인"); 
+                if (!result) { return; }
+            }
             SelectedProduct = null;
             Editing = new ProductForm { IsActive = true, Category = "음료" };
             IsNew = true;
-
         }
 
         private bool CanNew()
@@ -217,6 +225,8 @@ namespace ProductManager.ViewModels
                 var code = target.Code;
                 try
                 {
+                    var isConf = _dialogService.Confirm("삭제하시겠습니까?","삭제 확인");
+                    if (!isConf) return;
                     await _productRepository.DeleteAsync(code, ct);
                 }
                 catch (InvalidOperationException ex)
@@ -244,6 +254,13 @@ namespace ProductManager.ViewModels
         public bool IsNotBusy
         {
             get { return !IsBusy; }
+        }
+
+        public bool CanClose()
+        {
+            if (IsBusy) { return false; }
+            if (!IsDirty) { return true; }
+            return _dialogService.Confirm("저장하지 않은 변경 내용이 있습니다. 닫을까요?", "창 닫기");
         }
     }
 }
